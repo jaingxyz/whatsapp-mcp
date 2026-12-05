@@ -31,13 +31,13 @@ after(() => {
 test("daemon file is written owner-only with a token", () => {
   const info = JSON.parse(fs.readFileSync(DAEMON_FILE, "utf8"));
   assert.equal(info.pid, process.pid);
+  assert.equal(info.port, ipc.port);
   assert.match(info.token, /^[0-9a-f]{48}$/);
   if (process.platform !== "win32") assert.equal(fs.statSync(DAEMON_FILE).mode & 0o777, 0o600);
 });
 
 test("requests without the token are rejected", async () => {
-  const { port } = JSON.parse(fs.readFileSync(DAEMON_FILE, "utf8"));
-  const res = await fetch(`http://127.0.0.1:${port}/`, {
+  const res = await fetch(`http://127.0.0.1:${ipc.port}/`, {
     method: "POST",
     headers: { "x-wa-token": "wrong" },
     body: JSON.stringify({ op: "status" }),

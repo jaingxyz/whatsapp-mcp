@@ -114,6 +114,7 @@ export function startIpc({ getSock, getStatus }) {
       fs.writeFileSync(DAEMON_FILE, safe({ pid: process.pid, port, token }), { mode: 0o600 });
       console.error(`[ipc] daemon IPC on 127.0.0.1:${port} (${DAEMON_FILE})`);
       resolve({
+        port,
         close: () => {
           try {
             fs.unlinkSync(DAEMON_FILE);
@@ -153,6 +154,7 @@ export async function daemonProxy() {
         method: "POST",
         headers: { "content-type": "application/json", "x-wa-token": info.token },
         body: JSON.stringify(body),
+        redirect: "error",
         signal: AbortSignal.timeout(15000),
       });
     } catch (e) {
