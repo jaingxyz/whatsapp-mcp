@@ -25,18 +25,33 @@ const safe = (obj) => JSON.stringify(obj, (_k, v) => (typeof v === "bigint" ? St
 
 const MAX_BODY = 256 * 1024; // plenty for a send payload; rejects runaway bodies
 
-const tokenMatches = (given, token) => {
+export const tokenMatches = (given, token) => {
   const a = Buffer.from(String(given ?? ""));
-  const b = Buffer.from(token);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  const b = Buffer.from(String(token ?? ""));
+  return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 };
+
+export function isValidDaemonInfo(info) {
+  return (
+    !!info &&
+    typeof info === "object" &&
+    Number.isInteger(info.pid) &&
+    info.pid > 0 &&
+    Number.isInteger(info.port) &&
+    info.port > 0 &&
+    info.port <= 65535 &&
+    typeof info.token === "string" &&
+    /^[0-9a-f]{32,128}$/i.test(info.token)
+  );
+}
 
 /** Daemon side: serve socket ops. getSock() returns the CURRENT live socket. */
 export function startIpc({ getSock, getStatus }) {
   const token = crypto.randomBytes(24).toString("hex");
 
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer((req, res) => {
     const reply = (code, body) => {
+      if (res.headersSent) return;
       res.writeHead(code, { "content-type": "application/json" });
       res.end(safe(body));
     };
@@ -44,16 +59,24 @@ export function startIpc({ getSock, getStatus }) {
       return reply(403, { ok: false, error: "bad token" });
     if (req.method !== "POST") return reply(405, { ok: false, error: "POST only" });
 
-    let raw = "";
+    const chunks = [];
+    let bytes = 0;
+    let aborted = false;
     req.on("data", (c) => {
-      raw += c;
-      if (raw.length > MAX_BODY) {
+      if (aborted) return;
+      bytes += c.length;
+      if (bytes > MAX_BODY) {
+        aborted = true;
         reply(413, { ok: false, error: "body too large" });
         req.destroy();
+        return;
       }
+      chunks.push(c);
     });
     req.on("end", async () => {
+      if (aborted) return;
       try {
+        const raw = Buffer.concat(chunks).toString("utf8");
         const { op, jid, content, mod } = JSON.parse(raw || "{}");
         if (op === "status") return reply(200, { ok: true, result: getStatus() });
         const sock = getSock();
@@ -66,11 +89,12 @@ export function startIpc({ getSock, getStatus }) {
           const result = await sock.chatModify(mod, jid);
           return reply(200, { ok: true, result });
         }
-        return reply(400, { ok: false, error: `unknown op ${op}` });
+        return reply(400, { ok: false, error: "unknown op" });
       } catch (e) {
         // Log the detail server-side (loopback daemon stderr), but never return the
         // exception text — which can carry a stack trace — over the wire.
-        console.error("[ipc] op failed:", e?.stack || e?.message || String(e));
+        const msg = String(e?.stack || e?.message || e).replace(/[\r\n]+/g, " ");
+        console.error("[ipc] op failed:", msg);
         return reply(500, { ok: false, error: "internal error" });
       }
     });
@@ -79,7 +103,7 @@ export function startIpc({ getSock, getStatus }) {
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
       const port = server.address().port;
-      fs.mkdirSync(path.dirname(DAEMON_FILE), { recursive: true });
+      fs.mkdirSync(path.dirname(DAEMON_FILE), { recursive: true, mode: 0o700 });
       // unlink first: writeFileSync's mode only applies on creation, and the token
       // must never be readable by other users even if a stale file had loose perms
       try {
@@ -114,6 +138,7 @@ export async function daemonProxy() {
   } catch {
     return null; // no daemon file -> no daemon
   }
+  if (!isValidDaemonInfo(info)) return null;
   try {
     process.kill(info.pid, 0); // liveness: throws if the pid is gone
   } catch {

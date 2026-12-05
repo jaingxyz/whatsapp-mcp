@@ -49,7 +49,14 @@ export async function connect({
   phoneNumber = null, // if set, request a pairing code instead of showing a QR
   showQr = true, // MUST be false for the MCP server — qrcode-terminal writes to stdout
 } = {}) {
-  fs.mkdirSync(authDir, { recursive: true });
+  fs.mkdirSync(authDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") {
+    try {
+      fs.chmodSync(authDir, 0o700);
+    } catch {
+      /* ignore if filesystem rejects chmod */
+    }
+  }
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
   const { version } = await fetchLatestBaileysVersion();
 

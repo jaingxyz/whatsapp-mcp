@@ -1,9 +1,11 @@
 name: Dependabot auto-merge
 # Enables GitHub auto-merge on Dependabot PRs. The merge only happens once the
 # branch's required status checks pass; if CI fails (e.g. an incompatible
-# dependency bump), the PR stays open. Requires repo setting "Allow auto-merge"
-# and branch protection with required checks on the default branch.
-on: pull_request_target
+# dependency bump), the PR stays open. Uses `pull_request` (not
+# `pull_request_target`, which GitHub blocks by default on public repos).
+on:
+  pull_request:
+    branches: [main]
 
 # Default the workflow token to read-only; grant write only on the job below.
 permissions:

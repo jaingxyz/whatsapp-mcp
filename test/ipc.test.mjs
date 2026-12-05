@@ -65,3 +65,28 @@ test("proxy is null when the daemon pid is dead", async () => {
     fs.writeFileSync(DAEMON_FILE, saved);
   }
 });
+
+test("proxy rejects malformed port or pid in daemon.json", async () => {
+  const info = JSON.parse(fs.readFileSync(DAEMON_FILE, "utf8"));
+  const saved = fs.readFileSync(DAEMON_FILE);
+  try {
+    fs.writeFileSync(DAEMON_FILE, JSON.stringify({ ...info, port: "80@evil.example#" }));
+    assert.equal(await daemonProxy(), null);
+    fs.writeFileSync(DAEMON_FILE, JSON.stringify({ ...info, pid: 0 }));
+    assert.equal(await daemonProxy(), null);
+  } finally {
+    fs.writeFileSync(DAEMON_FILE, saved);
+  }
+});
+
+test("oversized payloads return 413 or abort cleanly without crashing server", async () => {
+  const proxy = await daemonProxy();
+  assert.ok(proxy?.isDaemonProxy);
+  await assert.rejects(
+    proxy.sendMessage("a@s", { text: "x".repeat(300 * 1024) }),
+    /body too large|whatsapp daemon unreachable/,
+  );
+  // Verify daemon IPC remains healthy after oversized request
+  const check = await daemonProxy();
+  assert.ok(check?.isDaemonProxy);
+});

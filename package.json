@@ -1,43 +1,51 @@
 {
   "name": "whatsapp-mcp",
   "version": "0.1.0",
+  "private": true,
   "description": "A Baileys-based WhatsApp MCP server: a persistent connection + local store exposing read/list/search/send tools. Browser-free alternative to scraping WhatsApp Web.",
   "type": "module",
   "bin": {
     "whatsapp-mcp": "src/server.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.22.1"
   },
   "overrides": {
-    "@hono/node-server": "^2.0.5",
-    "hono": "4.13.13",
-    "proxy-addr": "2.0.8",
-    "sharp": "0.35.5",
-    "music-metadata": "11.16.1"
+    "@hono/node-server": "^2.1.11",
+    "body-parser": "^2.4.0",
+    "cross-spawn": "^7.1.2",
+    "fast-uri": "^3.1.9",
+    "follow-redirects": "^1.16.3",
+    "hono": "^4.13.23",
+    "music-metadata": "^11.16.1",
+    "proxy-addr": "^2.0.8",
+    "qs": "^6.17.1",
+    "sharp": "^0.35.5",
+    "ws": "^8.23.1"
   },
   "scripts": {
     "pair": "node src/pair.mjs",
     "daemon": "node src/daemon.mjs",
     "mcp": "node src/server.mjs",
-    "lint": "for f in src/*.mjs tools/*.mjs test/*.mjs; do [ -e \"$f\" ] && { node --check \"$f\" || exit 1; }; done; true",
-    "test": "node --test test/*.test.mjs",
+    "lint": "for f in src/*.mjs tools/*.mjs test/*.mjs test/*.js; do [ -e \"$f\" ] && { node --check \"$f\" || exit 1; }; done; true",
+    "test": "node --test test/*.test.mjs test/*.test.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "node -e \"if (process.env.CI || !require('fs').existsSync('.git')) process.exit(0)\" && husky"
   },
-  "author": "",
+  "author": "jaingxyz",
   "license": "AGPL-3.0-or-later",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@whiskeysockets/baileys": "^6.7.24",
     "better-sqlite3": "^13.0.3",
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "fast-check": "^4.11.0",
     "husky": "^9.1.7",
-    "prettier": "^3.9.10"
+    "prettier": "^3.10.1"
   }
 }
