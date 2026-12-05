@@ -15,7 +15,7 @@ const DEFAULT_DB =
 
 export class Store {
   constructor(dbPath = DEFAULT_DB) {
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
     this.db = new Database(dbPath);
     this.db.pragma("journal_mode = WAL");
     this._migrate();
