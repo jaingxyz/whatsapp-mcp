@@ -80,18 +80,13 @@ test("proxy rejects malformed port or pid in daemon.json", async () => {
 });
 
 test("oversized payloads return 413 or abort cleanly without crashing server", async () => {
-  const { port, token } = JSON.parse(fs.readFileSync(DAEMON_FILE, "utf8"));
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-wa-token": token },
-      body: JSON.stringify({ op: "send", jid: "a@s", content: { text: "x".repeat(300 * 1024) } }),
-    });
-    assert.equal(res.status, 413);
-  } catch {
-    // req.destroy() may reset socket mid-upload depending on OS TCP buffering
-  }
-  // Verify daemon IPC remains healthy after oversized request
   const proxy = await daemonProxy();
   assert.ok(proxy?.isDaemonProxy);
+  await assert.rejects(
+    proxy.sendMessage("a@s", { text: "x".repeat(300 * 1024) }),
+    /body too large|whatsapp daemon unreachable/,
+  );
+  // Verify daemon IPC remains healthy after oversized request
+  const check = await daemonProxy();
+  assert.ok(check?.isDaemonProxy);
 });
