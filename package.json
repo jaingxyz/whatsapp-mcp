@@ -16,7 +16,7 @@
     "cross-spawn": "^7.1.2",
     "fast-uri": "^3.1.9",
     "follow-redirects": "^1.16.3",
-    "hono": "^4.13.23",
+    "hono": "^4.13.28",
     "music-metadata": "^11.16.1",
     "proxy-addr": "^2.0.8",
     "qs": "^6.17.1",
