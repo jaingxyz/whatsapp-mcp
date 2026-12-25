@@ -46,6 +46,6 @@
   "devDependencies": {
     "fast-check": "^4.11.0",
     "husky": "^9.1.7",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.3"
   }
 }
